@@ -17,6 +17,7 @@ All notable changes to this project are documented here, newest first.
 
 ### Fixed
 
+- When no Nexus computer picks up an LLM request, the error now says so.
 - Deleting a recipe that had variations returned a 500.
 
 ### Added

@@ -49,6 +49,9 @@ What shipped is in [CHANGELOG.md](CHANGELOG.md).
 - The LLM improve/merge flow depends on Nexus-Compute being reachable and a valid
   `RECIPE_NEXUS_TOKEN`; without it those two endpoints return 503 but everything else still
   works.
+- LLM drafts need a Nexus computer that will take text jobs. They wait, then fail, while every such
+  computer is paused (a game is running), its model server is down, or Nexus's memory estimate says
+  the job does not fit beside what is running (seen on james-desktop during library encodes).
 - URL import makes the server fetch whatever address is given, including home-network ones. Only
   token holders can use it; it does not block private addresses.
 - LLM requests can take longer than a reverse proxy's read timeout (the nginx example uses 200s;

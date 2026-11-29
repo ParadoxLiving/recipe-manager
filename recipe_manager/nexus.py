@@ -44,6 +44,9 @@ class NexusClient:
             remaining = deadline - time.monotonic()
             if remaining <= 0:
                 self.client.post(f'/v1/jobs/{job["id"]}/cancel')
+                if job.get('state') == 'queued':
+                    raise NexusError(f'No Nexus computer picked up the request within {self.timeout} seconds. They may all '
+                                     'be busy or paused (for example while a game is running). Try again later.')
                 raise NexusError(f'inference.generate took longer than {self.timeout} seconds')
             reply = self.client.get(f'/v1/jobs/{job["id"]}/wait', params={'timeout': min(25, remaining)},
                                      timeout=min(25, remaining) + 5)
