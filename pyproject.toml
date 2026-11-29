@@ -13,6 +13,7 @@ dependencies = [
     "uvicorn[standard]>=0.30,<1",
     "httpx>=0.27,<1",
     "recipe-scrapers>=15,<16",
+    "requests>=2.31,<3",
 ]
 
 [project.optional-dependencies]

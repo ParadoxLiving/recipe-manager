@@ -1,8 +1,8 @@
 """HTTP API and web UI for the recipe manager.
 
-Auth split (see README): reading, searching, and saving/importing a *new* recipe need no
-bearer token (home-LAN trust level, same as sophia-kiosk's read routes). Changing or deleting
-an already-saved recipe needs `Authorization: Bearer <RECIPE_MANAGER_TOKEN>`.
+Auth split (see README): reading and searching need no bearer token. Everything else -- adding,
+importing, changing, deleting and the LLM improve/merge calls -- needs
+`Authorization: Bearer <RECIPE_MANAGER_TOKEN>`, because the app is reachable from outside the LAN.
 """
 import hmac
 import os
@@ -85,9 +85,9 @@ def create_app(config_path=None, token=None):
             not_found(recipe_id)
         return {'items': [summary(r) for r in store.lineage(recipe_id)]}
 
-    # ---- Saving/importing a new recipe (no auth) ----
+    # ---- Saving/importing a new recipe (bearer token required) ----
 
-    @app.post('/api/recipes', status_code=201)
+    @app.post('/api/recipes', status_code=201, dependencies=guard)
     def create_recipe(body: dict):
         title, ingredients, steps = body.get('title'), body.get('ingredients'), body.get('steps')
         if not isinstance(title, str) or not title.strip():
@@ -108,7 +108,7 @@ def create_app(config_path=None, token=None):
         except Exception as exc:
             raise HTTPException(502, f'TheMealDB lookup failed: {exc}') from None
 
-    @app.post('/api/import/themealdb/{meal_id}', status_code=201)
+    @app.post('/api/import/themealdb/{meal_id}', status_code=201, dependencies=guard)
     def import_themealdb(meal_id: str):
         try:
             data = themealdb.fetch(meal_id)
@@ -120,7 +120,7 @@ def create_app(config_path=None, token=None):
                              source_url=data['source_url'], source_name=data['source_name'],
                              image_url=data.get('image_url'), notes=data.get('notes'))
 
-    @app.post('/api/import/url', status_code=201)
+    @app.post('/api/import/url', status_code=201, dependencies=guard)
     def import_url(body: dict):
         url = body.get('url')
         if not isinstance(url, str) or not url.startswith(('http://', 'https://')):
@@ -133,9 +133,9 @@ def create_app(config_path=None, token=None):
                              source_url=data['source_url'], source_name=data['source_name'],
                              image_url=data.get('image_url'), notes=data.get('notes'))
 
-    # ---- LLM-backed improve/merge: propose (no auth, nothing saved), then save explicitly ----
+    # ---- LLM-backed improve/merge (bearer token required): propose (nothing saved), then save explicitly ----
 
-    @app.post('/api/recipes/{recipe_id}/improve')
+    @app.post('/api/recipes/{recipe_id}/improve', dependencies=guard)
     def propose_improvement(recipe_id: str, body: dict):
         recipe = store.get(recipe_id)
         if not recipe:
@@ -149,7 +149,7 @@ def create_app(config_path=None, token=None):
             raise HTTPException(502, str(exc)) from None
         return {'parent_id': recipe_id, 'proposal': proposal}
 
-    @app.post('/api/recipes/{recipe_id}/variations', status_code=201)
+    @app.post('/api/recipes/{recipe_id}/variations', status_code=201, dependencies=guard)
     def save_variation(recipe_id: str, body: dict):
         """Save a proposed (or hand-edited) improvement as a new recipe, keeping the original intact."""
         if not store.get(recipe_id):
@@ -166,7 +166,7 @@ def create_app(config_path=None, token=None):
                              variation_kind=body.get('variation_kind', 'improvement'),
                              source_name=body.get('source_name', 'variation'))
 
-    @app.post('/api/merge/propose')
+    @app.post('/api/merge/propose', dependencies=guard)
     def propose_merge(body: dict):
         ids = body.get('recipe_ids')
         if not isinstance(ids, list) or len(ids) < 2:
@@ -181,7 +181,7 @@ def create_app(config_path=None, token=None):
             raise HTTPException(502, str(exc)) from None
         return {'merged_from': ids, 'proposal': proposal}
 
-    @app.post('/api/merge', status_code=201)
+    @app.post('/api/merge', status_code=201, dependencies=guard)
     def save_merge(body: dict):
         """Save a proposed (or hand-edited) merge as a new recipe, recording which recipes it came from."""
         ids = body.get('recipe_ids')

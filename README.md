@@ -21,16 +21,17 @@ See [docs/API.md](docs/API.md) for the REST API and [ROADMAP.md](ROADMAP.md) /
 
 - `--config` is optional; see `recipe_manager/config.py` for the shape (Nexus URL, which env var
   holds the Nexus client token, DB path).
-- `RECIPE_MANAGER_TOKEN`: bearer token required to **change or delete** an already-saved recipe.
-  Reading, searching, and saving/importing a *new* recipe never need it. If unset, no token is
-  required at all (fine on `127.0.0.1`; the CLI refuses to bind beyond localhost without one set).
-  **This is the token Sophia should use** for any adapter that edits or deletes recipes. It lives
-  in this service's Process-Deck registration (`E:\Python-Services\Process-Deck\data\services.json`,
-  under this service's `env.RECIPE_MANAGER_TOKEN`) -- the same place `sophia-kiosk`'s `KIOSK_TOKEN`
-  lives. Copy it from there, or from Process-Deck's dashboard (Services -> recipe-manager -> Edit).
+- `RECIPE_MANAGER_TOKEN`: bearer token required to **add, import, change or delete** a recipe and to use
+  the LLM improve/merge calls. Only reading and searching are open. If unset, no token is required at
+  all (fine on `127.0.0.1`; the CLI refuses to bind beyond localhost without one set). Sophia's adapter
+  needs it for everything except reading and searching. It lives in this service's Process-Deck
+  registration (`E:\Python-Services\Process-Deck\data\services.json`, under this service's
+  `env.RECIPE_MANAGER_TOKEN`). Process-Deck's API lists only the names of environment variables,
+  not their values.
 - `RECIPE_NEXUS_TOKEN` (the env var named by `config.json`'s `nexus.token_env`): the Nexus-Compute
   client credential used for the LLM-backed `/improve` and `/merge/propose` endpoints. Without it,
-  those two endpoints return 503; everything else works regardless.
+  those two endpoints return 503; everything else works regardless. It is a dedicated Nexus *client*
+  key (label `recipe-manager app`), not the Nexus admin key.
 
 ## Data model
 
@@ -48,11 +49,19 @@ strings), `steps` (JSON list of strings), `servings`, `notes`, `tags`, `favorite
 
 ## REST API
 
-See [docs/API.md](docs/API.md) for the full route reference (the no-auth vs. bearer-token
-split, request/response shapes, and how to add another recipe source).
+See [docs/API.md](docs/API.md) for the full route reference (which routes need the token, request/response shapes, and how to add another recipe source).
 
 ## Web UI
 
 `GET /` serves a small vanilla-JS single page (`recipe_manager/web/`) for browsing, searching,
-adding, importing, editing and merging recipes. It asks for the bearer token only when you use
-Edit/Favorite/Delete.
+adding, importing, editing and merging recipes. Paste the token into the box at the top once; the
+browser remembers it (in `localStorage`). Without it you can browse and search only.
+
+## Deploying a change
+
+The Process-Deck service runs straight from this folder, so deploying is a restart:
+
+```powershell
+cd E:\Python-Services\Process-Deck
+python deck_client.py --token-file data\control-token restart recipe-manager
+```

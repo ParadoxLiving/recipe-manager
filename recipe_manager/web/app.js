@@ -18,6 +18,12 @@ async function api(path, options = {}) {
 
 function esc(s) { return (s ?? '').toString().replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 
+// Remember the token in this browser so it only has to be pasted once. Storage can be blocked.
+try { $('#token').value = localStorage.getItem('recipeToken') || ''; } catch (e) { /* ignore */ }
+$('#token').addEventListener('input', () => {
+  try { localStorage.setItem('recipeToken', token()); } catch (e) { /* ignore */ }
+});
+
 // ---- List view ----
 
 async function loadList() {
@@ -165,7 +171,7 @@ $('#edit-form').addEventListener('submit', async (e) => {
       $('#edit-dialog').close();
       showDetail(id);
     } else {
-      const created = await api('/api/recipes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      const created = await api('/api/recipes', { method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() }, body: JSON.stringify(body) });
       $('#edit-dialog').close();
       showDetail(created.id);
     }
@@ -187,7 +193,7 @@ $('#import-url-btn').onclick = async () => {
   const url = $('#import-url').value.trim();
   if (!url) return;
   try {
-    const created = await api('/api/import/url', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url }) });
+    const created = await api('/api/import/url', { method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() }, body: JSON.stringify({ url }) });
     $('#import-dialog').close();
     showDetail(created.id);
   } catch (e) { alert('Import failed: ' + e.message); }
@@ -209,7 +215,7 @@ $('#themealdb-search-btn').onclick = async () => {
       btn.textContent = 'Import';
       btn.onclick = async () => {
         try {
-          const created = await api(`/api/import/themealdb/${m.id}`, { method: 'POST' });
+          const created = await api(`/api/import/themealdb/${m.id}`, { method: 'POST', headers: authHeaders() });
           $('#import-dialog').close();
           showDetail(created.id);
         } catch (e) { alert('Import failed: ' + e.message); }
@@ -247,10 +253,10 @@ $('#llm-propose-btn').onclick = async () => {
     let data;
     if (llmContext.mode === 'improve') {
       data = await api(`/api/recipes/${llmContext.subject.id}/improve`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ instructions }) });
+        method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() }, body: JSON.stringify({ instructions }) });
     } else {
       data = await api('/api/merge/propose', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() },
         body: JSON.stringify({ recipe_ids: llmContext.subject, instructions: instructions || undefined }) });
     }
     renderProposal(data.proposal);
@@ -275,10 +281,10 @@ function renderProposal(p) {
       let created;
       if (llmContext.mode === 'improve') {
         created = await api(`/api/recipes/${llmContext.subject.id}/variations`, {
-          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(p) });
+          method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() }, body: JSON.stringify(p) });
       } else {
         created = await api('/api/merge', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() },
           body: JSON.stringify({ ...p, recipe_ids: llmContext.subject }) });
       }
       $('#llm-dialog').close();

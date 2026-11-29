@@ -8,18 +8,19 @@ What shipped is in [CHANGELOG.md](CHANGELOG.md).
 - [x] Import from TheMealDB (keyless) and arbitrary recipe URLs via `recipe-scrapers`
 - [x] LLM-backed improve/merge via Nexus-Compute, propose-then-explicitly-save (never
       auto-overwrites)
-- [x] REST API with a no-auth read/search/save-new vs. bearer-token
-      update/delete split
+- [x] REST API: reading/searching open; adding, importing, changing, deleting and LLM calls need
+      the bearer token
 - [x] Vanilla-JS web UI (list, search, detail, lineage, edit, improve, merge)
 - [x] Registered with Process-Deck as a managed service
 - [x] Sophia adapter (`sophia.adapters.recipe_manager`) so Sophia can search, import and
       propose/save recipes by voice/chat -- see the `sophia` repo
+- [x] Published at `recipes.paradoxliving.org` through nginx
+- [x] Import from sites without a dedicated scraper, via their embedded recipe data
+- [x] Picture links, times, and (on WP Recipe Maker pages) equipment and card notes on import
 - [x] Git repo, docs/ split, roadmap
 
 ## Next
 
-- [ ] LAN-accessible via an nginx subdomain (reverse proxy in front of `127.0.0.1:8807`),
-      matching how Sophia/other household apps are published on the LAN
 - [ ] Built-in "scale this recipe" operation (servings multiplier, with ingredient-quantity
       parsing) instead of doing it by hand via the LLM each time
 - [ ] Shopping list: combine ingredients across one or more selected recipes into one
@@ -27,7 +28,14 @@ What shipped is in [CHANGELOG.md](CHANGELOG.md).
 
 ## Later
 
-- [ ] Recipe photos (upload/display an image per recipe)
+- [ ] Recipe photos: upload, and keep a local copy (today only the source site's picture link is
+      stored, so it disappears if the site removes it)
+- [ ] Spot duplicates on import, and a "re-import" button
+- [ ] Optionally import the longer how-to text that some sites put above the recipe card
+- [ ] Equipment and card notes from page layouts other than WP Recipe Maker
+- [ ] Remove deleted recipes' IDs from other recipes' "merged from" lists
+- [ ] Automated tests (there are none yet)
+- [ ] Merge picker in the web UI (it currently asks you to type a recipe ID)
 - [ ] Meal planning: assign saved recipes to days of a week/calendar view
 - [ ] Additional import sources (e.g. Spoonacular/Edamam, gated behind their own optional
       API key), reusing the existing `recipe_manager/sources/` plug-in point
@@ -41,3 +49,7 @@ What shipped is in [CHANGELOG.md](CHANGELOG.md).
 - The LLM improve/merge flow depends on Nexus-Compute being reachable and a valid
   `RECIPE_NEXUS_TOKEN`; without it those two endpoints return 503 but everything else still
   works.
+- URL import makes the server fetch whatever address is given, including home-network ones. Only
+  token holders can use it; it does not block private addresses.
+- LLM requests can take longer than a reverse proxy's read timeout (the nginx example uses 200s;
+  a 60s timeout can fail them with a 504).
