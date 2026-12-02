@@ -25,7 +25,7 @@ See [docs/API.md](docs/API.md) for the REST API and [ROADMAP.md](ROADMAP.md) /
   the LLM improve/merge calls. Only reading and searching are open. If unset, no token is required at
   all (fine on `127.0.0.1`; the CLI refuses to bind beyond localhost without one set). Sophia's adapter
   needs it for everything except reading and searching. It lives in this service's Process-Deck
-  registration (`E:\Python-Services\Process-Deck\data\services.json`, under this service's
+  registration (`D:\ProcessDeck\manager\data\services.json`, under this service's
   `env.RECIPE_MANAGER_TOKEN`). Process-Deck's API lists only the names of environment variables,
   not their values.
 - `RECIPE_NEXUS_TOKEN` (the env var named by `config.json`'s `nexus.token_env`): the Nexus-Compute
@@ -62,6 +62,6 @@ browser remembers it (in `localStorage`). Without it you can browse and search o
 The Process-Deck service runs straight from this folder, so deploying is a restart:
 
 ```powershell
-cd E:\Python-Services\Process-Deck
+cd D:\ProcessDeck\manager
 python deck_client.py --token-file data\control-token restart recipe-manager
 ```
