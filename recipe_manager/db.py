@@ -5,8 +5,10 @@ One table. A recipe is either an original (parent_id and merged_from both null),
 a list of recipe IDs it was produced from). Nothing is ever overwritten by an LLM proposal --
 proposals are returned to the caller and only become rows when explicitly saved.
 """
+import functools
 import json
 import sqlite3
+import threading
 import time
 import uuid
 from pathlib import Path
@@ -32,14 +34,31 @@ CREATE TABLE IF NOT EXISTS recipes (
 );
 CREATE INDEX IF NOT EXISTS idx_recipes_parent ON recipes(parent_id);
 CREATE INDEX IF NOT EXISTS idx_recipes_title ON recipes(title);
+CREATE TABLE IF NOT EXISTS import_reviews (
+    recipe_id TEXT PRIMARY KEY REFERENCES recipes(id) ON DELETE CASCADE,
+    status TEXT NOT NULL,           -- 'running', 'done', 'failed' or 'skipped'
+    detail TEXT,                    -- JSON: applied/rejected corrections, clarified variation id, or the error
+    started_at REAL NOT NULL,
+    finished_at REAL
+);
 """
 
 LIST_FIELDS = ('id', 'title', 'servings', 'tags', 'favorite', 'source_url', 'source_name', 'image_url',
                'parent_id', 'variation_kind', 'merged_from', 'created_at', 'updated_at')
 
 
+def locked(method):
+    """One SQLite connection is shared by the request threads and the import-review thread; take turns."""
+    @functools.wraps(method)
+    def wrapper(self, *args, **kwargs):
+        with self.lock:
+            return method(self, *args, **kwargs)
+    return wrapper
+
+
 class RecipeStore:
     def __init__(self, path):
+        self.lock = threading.RLock()
         self.path = Path(path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.conn = sqlite3.connect(self.path, check_same_thread=False)
@@ -60,6 +79,7 @@ class RecipeStore:
         d['favorite'] = bool(d['favorite'])
         return d
 
+    @locked
     def create(self, title, ingredients, steps, servings=None, notes=None, tags=None, favorite=False,
                source_url=None, source_name=None, parent_id=None, variation_kind=None, merged_from=None,
                image_url=None):
@@ -75,10 +95,12 @@ class RecipeStore:
         self.conn.commit()
         return self.get(recipe_id)
 
+    @locked
     def get(self, recipe_id):
         row = self.conn.execute('SELECT * FROM recipes WHERE id = ?', (recipe_id,)).fetchone()
         return self._row(row) if row else None
 
+    @locked
     def update(self, recipe_id, **fields):
         if not self.get(recipe_id):
             return None
@@ -102,6 +124,7 @@ class RecipeStore:
         self.conn.commit()
         return self.get(recipe_id)
 
+    @locked
     def delete(self, recipe_id):
         row = self.conn.execute('SELECT parent_id FROM recipes WHERE id = ?', (recipe_id,)).fetchone()
         if not row:
@@ -112,6 +135,7 @@ class RecipeStore:
         self.conn.commit()
         return True
 
+    @locked
     def list(self, query=None, tag=None, favorite=None, limit=100, offset=0):
         clauses, params = [], []
         if query:
@@ -131,11 +155,13 @@ class RecipeStore:
         total = self.conn.execute(f'SELECT COUNT(*) FROM recipes {where}', params).fetchone()[0]
         return [self._row(r) for r in rows], total
 
+    @locked
     def variations(self, recipe_id):
         rows = self.conn.execute('SELECT * FROM recipes WHERE parent_id = ? ORDER BY created_at',
                                   (recipe_id,)).fetchall()
         return [self._row(r) for r in rows]
 
+    @locked
     def lineage(self, recipe_id):
         """The chain of ancestors from this recipe back to its original, closest first."""
         chain = []
@@ -149,3 +175,22 @@ class RecipeStore:
             chain.append(parent)
             current = parent
         return chain
+
+    @locked
+    def set_review(self, recipe_id, status, detail=None):
+        now = time.time()
+        finished = None if status == 'running' else now
+        self.conn.execute(
+            'INSERT INTO import_reviews (recipe_id, status, detail, started_at, finished_at) VALUES (?,?,?,?,?) '
+            'ON CONFLICT(recipe_id) DO UPDATE SET status = excluded.status, detail = excluded.detail, finished_at = excluded.finished_at',
+            (recipe_id, status, json.dumps(detail) if detail is not None else None, now, finished))
+        self.conn.commit()
+
+    @locked
+    def review(self, recipe_id):
+        row = self.conn.execute('SELECT * FROM import_reviews WHERE recipe_id = ?', (recipe_id,)).fetchone()
+        if not row:
+            return None
+        d = dict(row)
+        d['detail'] = json.loads(d['detail']) if d['detail'] else None
+        return d

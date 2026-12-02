@@ -3,6 +3,8 @@ reads the schema.org Recipe JSON-LD that most recipe sites embed and already sup
 import requests
 from recipe_scrapers import WebsiteNotImplementedError, scrape_html, scrape_me
 
+from .. import review
+
 NAME = 'web'
 
 
@@ -63,7 +65,12 @@ def fetch(url):
         image = scraper.image()
     except Exception:
         image = None
+    try:
+        text = review.page_text(scraper.soup)     # for the import review: what the page itself says
+    except Exception:
+        text = None
     return {
+        'page_text': text,
         'image_url': image,
         'notes': _notes(scraper),
         'title': scraper.title(),

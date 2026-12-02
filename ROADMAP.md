@@ -18,6 +18,8 @@ What shipped is in [CHANGELOG.md](CHANGELOG.md).
 
 ## Next
 
+- [x] LLM import review: page-checked corrections applied to the import, assumed steps saved as a
+      separate "clarified" variation (gpt-oss-20b through Nexus)
 - [ ] LAN-accessible via an nginx subdomain (reverse proxy in front of `127.0.0.1:8807`),
       matching how Sophia/other household apps are published on the LAN
 - [ ] Built-in "scale this recipe" operation (servings multiplier, with ingredient-quantity

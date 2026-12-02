@@ -63,9 +63,10 @@ async function showDetail(id) {
 
 async function renderDetail() {
   const r = currentRecipe;
-  const [lineage, variations] = await Promise.all([
+  const [lineage, variations, review] = await Promise.all([
     api(`/api/recipes/${r.id}/lineage`).catch(() => ({ items: [] })),
     api(`/api/recipes/${r.id}/variations`).catch(() => ({ items: [] })),
+    api(`/api/recipes/${r.id}/review`).catch(() => ({ status: 'none' })),
   ]);
   let lineageHtml = '';
   if (lineage.items.length) {
@@ -85,7 +86,7 @@ async function renderDetail() {
     <div class="meta">${esc(r.source_name || '')} ${r.source_url ? `&middot; <a href="${esc(r.source_url)}" target="_blank">source</a>` : ''}
       ${r.servings ? `&middot; serves ${esc(r.servings)}` : ''}</div>
     ${r.image_url ? `<img class="hero" src="${esc(r.image_url)}" alt="" referrerpolicy="no-referrer">` : ''}
-    ${lineageHtml}${variationsHtml}
+    ${lineageHtml}${variationsHtml}${reviewHtml(review)}
     <div class="actions">
       <button id="fav-btn">${r.favorite ? 'Unfavorite' : 'Favorite'}</button>
       <button id="edit-btn">Edit</button>
@@ -105,6 +106,31 @@ async function renderDetail() {
   $('#improve-btn').onclick = () => openLlm('improve', r);
   $('#merge-btn').onclick = () => openMerge(r);
   $('#delete-btn').onclick = () => deleteRecipe(r);
+  clearTimeout(reviewTimer);
+  if (review.status === 'running') reviewTimer = setTimeout(() => refreshAfterReview(r.id), 5000);
+}
+
+// The import review runs after a URL import (see review.py): show how it went, and reload when it finishes.
+let reviewTimer = null;
+function reviewHtml(review) {
+  const d = review.detail || {};
+  if (review.status === 'running') return '<div class="review">Checking this import against the page&hellip;</div>';
+  if (review.status === 'failed') return `<div class="review">The import review failed: ${esc(d.error || 'no reason given')}</div>`;
+  if (review.status === 'skipped') return `<div class="review">No import review: ${esc(d.reason || '')}</div>`;
+  if (review.status !== 'done') return '';
+  const n = (d.applied || []).length, rejected = (d.rejected || []).length;
+  let text = n ? `Import review fixed ${n} thing${n === 1 ? '' : 's'} the extraction got wrong, each checked against the page.`
+               : 'Import review: the extraction matches the page.';
+  if (rejected) text += ` ${rejected} suggestion${rejected === 1 ? ' was' : 's were'} dropped because the page doesn't say so.`;
+  if (d.note) text += ' ' + d.note;
+  if (d.clarified_id) text += ` <a href="#" data-goto="${esc(d.clarified_id)}">Clarified version</a> (adds steps the poster assumed).`;
+  return `<div class="review">${text}</div>`;
+}
+async function refreshAfterReview(id) {
+  if (!currentRecipe || currentRecipe.id !== id || $('#detail-view').classList.contains('hidden')) return;
+  const review = await api(`/api/recipes/${id}/review`).catch(() => null);
+  if (review && review.status === 'running') { reviewTimer = setTimeout(() => refreshAfterReview(id), 5000); return; }
+  showDetail(id);
 }
 
 $('#back-btn').onclick = () => {

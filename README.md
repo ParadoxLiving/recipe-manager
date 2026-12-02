@@ -29,8 +29,9 @@ See [docs/API.md](docs/API.md) for the REST API and [ROADMAP.md](ROADMAP.md) /
   under this service's `env.RECIPE_MANAGER_TOKEN`) -- the same place `sophia-kiosk`'s `KIOSK_TOKEN`
   lives. Copy it from there, or from Process-Deck's dashboard (Services -> recipe-manager -> Edit).
 - `RECIPE_NEXUS_TOKEN` (the env var named by `config.json`'s `nexus.token_env`): the Nexus-Compute
-  client credential used for the LLM-backed `/improve` and `/merge/propose` endpoints. Without it,
-  those two endpoints return 503; everything else works regardless.
+  client credential used for the LLM-backed `/improve` and `/merge/propose` endpoints and the
+  import review (see [docs/API.md](docs/API.md#the-import-review)). Without it,
+  those two endpoints return 503 and imports are saved without a review; everything else works regardless.
 
 ## Data model
 
